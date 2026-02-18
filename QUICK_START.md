@@ -3,6 +3,7 @@
 ## 5-Minute Setup
 
 ### 1. Install Dependencies
+
 ```bash
 cd quantum-computing-mastery
 make setup
@@ -11,6 +12,7 @@ pip install -r requirements.txt
 ```
 
 ### 2. Run First Demo
+
 ```bash
 make demo
 # or:
@@ -22,6 +24,7 @@ python3 run_demos.py
 ## Learning Path
 
 ### Phase 1: Qubits & Quantum States (1-2 weeks)
+
 **Topics:**
 - Qubit representation (Bloch sphere)
 - Superposition & entanglement
@@ -29,6 +32,7 @@ python3 run_demos.py
 - Measurement
 
 **Projects:**
+
 ```bash
 cd 01-qubits
 python3 bloch_sphere.py
@@ -43,6 +47,7 @@ python3 bell_states.py
 ---
 
 ### Phase 2: Quantum Algorithms (3-4 weeks)
+
 **Topics:**
 - Deutsch-Jozsa algorithm
 - Grover's search algorithm
@@ -50,6 +55,7 @@ python3 bell_states.py
 - Quantum Fourier Transform (QFT)
 
 **Projects:**
+
 ```bash
 cd 02-algorithms
 python3 deutsch_jozsa.py
@@ -65,6 +71,7 @@ python3 shor_algorithm.py
 ---
 
 ### Phase 3: Error Correction (2-3 weeks)
+
 **Topics:**
 - Quantum noise & decoherence
 - Bit-flip & phase-flip codes
@@ -72,6 +79,7 @@ python3 shor_algorithm.py
 - Surface codes
 
 **Projects:**
+
 ```bash
 cd 03-error-correction
 python3 bit_flip_code.py
@@ -88,6 +96,7 @@ python3 shor_code.py
 ## Quick Reference
 
 ### Create Bell State
+
 ```python
 from qiskit import QuantumCircuit
 
@@ -108,6 +117,7 @@ print(qc.draw())
 ```
 
 ### Run on Simulator
+
 ```python
 from qiskit_aer import AerSimulator
 
@@ -120,6 +130,7 @@ print(counts)  # {'00': ~500, '11': ~500}
 ```
 
 ### Grover's Algorithm
+
 ```python
 from qiskit import QuantumCircuit
 import numpy as np
@@ -190,17 +201,20 @@ qc.measure(range(n), range(n))
 ## Practical Applications
 
 ### 1. Quantum Cryptography (QKD)
+
 ```bash
 python3 examples/quantum_key_distribution.py
 ```
 
 ### 2. Molecular Simulation
+
 ```bash
 pip install qiskit-nature
 python3 examples/h2_molecule.py
 ```
 
 ### 3. Optimization (QAOA)
+
 ```bash
 python3 examples/max_cut_qaoa.py
 ```
@@ -240,12 +254,14 @@ python3 examples/max_cut_qaoa.py
 ## Troubleshooting
 
 ### Qiskit Installation Error
+
 ```bash
 pip install --upgrade pip setuptools wheel
 pip install qiskit --no-cache-dir
 ```
 
 ### IBM Quantum Access
+
 ```python
 from qiskit_ibm_runtime import QiskitRuntimeService
 
@@ -258,7 +274,9 @@ backend = service.least_busy(operational=True, simulator=False)
 ```
 
 ### Circuit Too Deep
+
 Reduce circuit depth:
+
 - Use native gates (U3, CX for IBM)
 - Optimize transpilation
 - Run on simulator
