@@ -32,18 +32,18 @@ def main():
         # Look for python scripts
         py_files = [f for f in os.listdir('.') if f.endswith('.py') and f != 'run_demos.py']
         for py in py_files:
-            options.append((f"Run {{py}}", f"python3 {{py}}"))
+            options.append((f"Run {py}", f"python3 {py}"))
             
         # Look for shell scripts
         sh_files = [f for f in os.listdir('.') if f.endswith('.sh')]
         for sh in sh_files:
-            options.append((f"Run {{sh}}", f"bash {{sh}}"))
+            options.append((f"Run {sh}", f"bash {sh}"))
 
         options.append(("List Files", "ls -F"))
         options.append(("Exit", "exit"))
 
         for i, (desc, cmd) in enumerate(options):
-            print(f"{{i+1}}. {{desc}}")
+            print(f"{i+1}. {desc}")
 
         choice = input("\nSelect an option: ")
         
@@ -53,7 +53,7 @@ def main():
                 desc, cmd = options[idx]
                 if cmd == "exit":
                     break
-                print(f"\nRunning: {{cmd}}...")
+                print(f"\nRunning: {cmd}...")
                 run_command(cmd)
             else:
                 print("Invalid selection")
