@@ -45,8 +45,15 @@ def main():
         for i, (desc, cmd) in enumerate(options):
             print(f"{i+1}. {desc}")
 
-        choice = input("\nSelect an option: ")
-        
+        try:
+            choice = input("\nSelect an option: ").strip()
+        except EOFError:
+            print("\nNo interactive input detected. Exiting runner.")
+            break
+
+        if choice.lower() in {"q", "quit", "exit", "0"}:
+            break
+
         try:
             idx = int(choice) - 1
             if 0 <= idx < len(options):
