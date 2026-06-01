@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 import os
 import subprocess
+import shlex
 import sys
 
 def run_command(command):
     try:
-        subprocess.run(command, shell=True, check=True)
+        subprocess.run(shlex.split(command), check=True)
     except subprocess.CalledProcessError:
         print(f"Error running command: {command}")
         input("Press Enter to continue...")
