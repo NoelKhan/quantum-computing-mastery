@@ -228,7 +228,7 @@ Indirect measurement:
 
 For Z⊗Z:
   |ψ⟩|0⟩ → CNOT₁→CNOT₂ → |ψ⟩|s⟩
-  
+
 Where s = eigenvalue of Z⊗Z
 
 Fault tolerance:
@@ -357,7 +357,7 @@ Date: 2026-02-16
 """
 
 import numpy as np
-from typing import List, Tuple, Optional, Set
+from typing import List, Tuple
 from dataclasses import dataclass
 from enum import Enum
 
@@ -366,9 +366,11 @@ from enum import Enum
 # ERROR MODELS
 # ============================================================================
 
+
 class PauliError(Enum):
     """Pauli error types"""
-    I = "I"  # No error
+
+    I = "I"  # No error  # noqa: E741 (I is the identity gate)
     X = "X"  # Bit flip
     Y = "Y"  # Bit-phase flip
     Z = "Z"  # Phase flip
@@ -376,18 +378,17 @@ class PauliError(Enum):
 
 class ErrorModel:
     """Quantum error models"""
-    
+
     @staticmethod
-    def apply_error(state: np.ndarray, error: PauliError, qubit: int, 
-                    num_qubits: int) -> np.ndarray:
+    def apply_error(state: np.ndarray, error: PauliError, qubit: int, num_qubits: int) -> np.ndarray:
         """Apply Pauli error to qubit in state
-        
+
         Args:
             state: Quantum state vector
             error: Pauli error type
             qubit: Qubit index to apply error
             num_qubits: Total number of qubits
-        
+
         Returns:
             state_with_error: State after error
         """
@@ -396,157 +397,152 @@ class ErrorModel:
             PauliError.I: np.eye(2, dtype=complex),
             PauliError.X: np.array([[0, 1], [1, 0]], dtype=complex),
             PauliError.Y: np.array([[0, -1j], [1j, 0]], dtype=complex),
-            PauliError.Z: np.array([[1, 0], [0, -1]], dtype=complex)
+            PauliError.Z: np.array([[1, 0], [0, -1]], dtype=complex),
         }
-        
+
         # Build full operator
         operator = None
-        
+
         for i in range(num_qubits):
             if i == qubit:
                 gate = pauli_matrices[error]
             else:
                 gate = np.eye(2)
-            
+
             if operator is None:
                 operator = gate
             else:
                 operator = np.kron(operator, gate)
-        
+
         return operator @ state
-    
+
     @staticmethod
     def depolarizing_error(p: float) -> dict:
         """Depolarizing error probabilities
-        
+
         Args:
             p: Total error probability
-        
+
         Returns:
             error_probs: {error: probability}
         """
-        return {
-            PauliError.I: 1 - p,
-            PauliError.X: p / 3,
-            PauliError.Y: p / 3,
-            PauliError.Z: p / 3
-        }
+        return {PauliError.I: 1 - p, PauliError.X: p / 3, PauliError.Y: p / 3, PauliError.Z: p / 3}
 
 
 # ============================================================================
 # 3-QUBIT BIT FLIP CODE
 # ============================================================================
 
+
 class BitFlipCode:
     """3-qubit bit flip error correction code"""
-    
+
     def __init__(self):
         """Initialize bit flip code: [[3,1,3]]"""
         self.num_physical = 3
         self.num_logical = 1
         self.distance = 3
-    
+
     def encode(self, logical_state: np.ndarray) -> np.ndarray:
         """Encode logical qubit into 3 physical qubits
-        
+
         Args:
             logical_state: [α, β] for α|0⟩ + β|1⟩
-        
+
         Returns:
             encoded_state: Physical state α|000⟩ + β|111⟩
         """
         alpha, beta = logical_state
-        
+
         # |0_L⟩ = |000⟩, |1_L⟩ = |111⟩
         encoded = np.zeros(8, dtype=complex)
         encoded[0] = alpha  # |000⟩
-        encoded[7] = beta   # |111⟩
-        
+        encoded[7] = beta  # |111⟩
+
         # Normalize
         norm = np.linalg.norm(encoded)
         if norm > 1e-10:
             encoded /= norm
-        
+
         return encoded
-    
+
     def measure_syndrome(self, state: np.ndarray) -> Tuple[int, int]:
         """Measure syndrome without collapsing logical state
-        
+
         Args:
             state: Physical state
-        
+
         Returns:
             (s1, s2): Syndrome bits
         """
-        # Measure Z⊗Z⊗I and I⊗Z⊗Z
-        # Simplified: Determine which basis states contribute
-        
-        # Z⊗Z⊗I eigenvalues
-        z1_eigenvalues = [1, 1, -1, -1, 1, 1, -1, -1]
-        
-        # I⊗Z⊗Z eigenvalues
-        z2_eigenvalues = [1, -1, 1, -1, 1, -1, 1, -1]
-        
+        # Measure Z⊗Z⊗I and I⊗Z⊗Z. On a basis state |b0 b1 b2⟩ (qubit 0 is the
+        # most significant bit) their eigenvalues are (-1)^(b0⊕b1) and (-1)^(b1⊕b2).
+        # After at most one bit flip the state is an eigenstate of both, so the
+        # expectation values below are exactly ±1.
+        bits = [((i >> 2) & 1, (i >> 1) & 1, i & 1) for i in range(8)]
+        z1_eigenvalues = [(-1) ** (b0 ^ b1) for b0, b1, _ in bits]
+        z2_eigenvalues = [(-1) ** (b1 ^ b2) for _, b1, b2 in bits]
+
         # Compute expectation values
         probs = np.abs(state) ** 2
-        
+
         z1_expectation = sum(probs[i] * z1_eigenvalues[i] for i in range(8))
         z2_expectation = sum(probs[i] * z2_eigenvalues[i] for i in range(8))
-        
+
         # Convert to syndrome bits
         s1 = 0 if z1_expectation > 0 else 1
         s2 = 0 if z2_expectation > 0 else 1
-        
+
         return s1, s2
-    
+
     def correct_error(self, state: np.ndarray, syndrome: Tuple[int, int]) -> np.ndarray:
         """Correct error based on syndrome
-        
+
         Args:
             state: Physical state with error
             syndrome: (s1, s2) syndrome bits
-        
+
         Returns:
             corrected_state: State after correction
         """
         s1, s2 = syndrome
-        
+
         # Decode syndrome
         if s1 == 0 and s2 == 0:
             # No error
             return state
-        elif s1 == 1 and s2 == 1:
-            # Error on qubit 0
-            return ErrorModel.apply_error(state, PauliError.X, 0, 3)
         elif s1 == 1 and s2 == 0:
-            # Error on qubit 1
+            # Only Z⊗Z⊗I flipped: error on qubit 0
+            return ErrorModel.apply_error(state, PauliError.X, 0, 3)
+        elif s1 == 1 and s2 == 1:
+            # Both flipped: error on the shared qubit 1
             return ErrorModel.apply_error(state, PauliError.X, 1, 3)
         elif s1 == 0 and s2 == 1:
             # Error on qubit 2
             return ErrorModel.apply_error(state, PauliError.X, 2, 3)
-        
+
         return state
-    
+
     def decode(self, state: np.ndarray) -> np.ndarray:
         """Decode physical state to logical state
-        
+
         Args:
             state: Physical state
-        
+
         Returns:
             logical_state: [α, β]
         """
         # Project onto logical subspace
         alpha = state[0]  # Amplitude of |000⟩
-        beta = state[7]   # Amplitude of |111⟩
-        
+        beta = state[7]  # Amplitude of |111⟩
+
         logical = np.array([alpha, beta])
-        
+
         # Normalize
         norm = np.linalg.norm(logical)
         if norm > 1e-10:
             logical /= norm
-        
+
         return logical
 
 
@@ -554,33 +550,35 @@ class BitFlipCode:
 # SHOR CODE (9-QUBIT)
 # ============================================================================
 
+
 class ShorCode:
     """9-qubit Shor code: [[9,1,3]]"""
-    
+
     def __init__(self):
         self.num_physical = 9
         self.num_logical = 1
         self.distance = 3
-    
+
     def encode_basis(self, basis: int) -> np.ndarray:
         """Encode basis state |0_L⟩ or |1_L⟩
-        
+
         Args:
             basis: 0 or 1
-        
+
         Returns:
             encoded: 9-qubit encoded state
         """
+
         # Helper: Create (|000⟩ + |111⟩)/√2 or (|000⟩ - |111⟩)/√2
         def cat_state(sign: int) -> np.ndarray:
             state = np.zeros(8, dtype=complex)
             state[0] = 1 / np.sqrt(2)
             state[7] = sign / np.sqrt(2)
             return state
-        
+
         # Full state dimension: 2^9 = 512
         full_state = np.zeros(512, dtype=complex)
-        
+
         if basis == 0:
             # |0_L⟩: Three copies of (|000⟩+|111⟩)/√2
             # Simplified: Set appropriate amplitudes
@@ -588,10 +586,10 @@ class ShorCode:
         else:
             # |1_L⟩: Three copies of (|000⟩-|111⟩)/√2
             sign = -1
-        
+
         # For demonstration, create simplified representation
         # Full implementation would properly tensor product
-        
+
         # The 8 basis states of the code space
         code_space_states = [
             0b000000000,  # |000⟩|000⟩|000⟩
@@ -603,28 +601,28 @@ class ShorCode:
             0b111111000,
             0b111111111,
         ]
-        
+
         for i, state_idx in enumerate(code_space_states):
             # Alternate signs for |1_L⟩
-            amplitude = (sign ** (bin(i).count('1'))) / np.sqrt(8)
+            amplitude = (sign ** (bin(i).count("1"))) / np.sqrt(8)
             full_state[state_idx] = amplitude
-        
+
         return full_state
-    
+
     def encode(self, logical_state: np.ndarray) -> np.ndarray:
         """Encode logical qubit
-        
+
         Args:
             logical_state: [α, β]
-        
+
         Returns:
             encoded: 9-qubit state
         """
         alpha, beta = logical_state
-        
+
         state_0 = self.encode_basis(0)
         state_1 = self.encode_basis(1)
-        
+
         return alpha * state_0 + beta * state_1
 
 
@@ -632,19 +630,21 @@ class ShorCode:
 # STABILIZER CODE
 # ============================================================================
 
+
 @dataclass
 class Stabilizer:
     """Stabilizer operator"""
+
     paulis: List[PauliError]  # Pauli on each qubit
     phase: complex = 1.0
-    
+
     def __repr__(self):
-        return ''.join(p.value for p in self.paulis)
+        return "".join(p.value for p in self.paulis)
 
 
 class StabilizerCode:
     """Generic stabilizer code"""
-    
+
     def __init__(self, num_qubits: int, stabilizers: List[Stabilizer]):
         """
         Args:
@@ -655,46 +655,46 @@ class StabilizerCode:
         self.stabilizers = stabilizers
         self.num_stabilizers = len(stabilizers)
         self.num_logical = num_qubits - self.num_stabilizers
-    
+
     def measure_stabilizer(self, state: np.ndarray, stabilizer: Stabilizer) -> int:
         """Measure stabilizer (simplified)
-        
+
         Args:
             state: Quantum state
             stabilizer: Stabilizer to measure
-        
+
         Returns:
             eigenvalue: +1 (0) or -1 (1)
         """
         # Build stabilizer matrix
         operator = None
-        
+
         pauli_matrices = {
             PauliError.I: np.eye(2, dtype=complex),
             PauliError.X: np.array([[0, 1], [1, 0]], dtype=complex),
             PauliError.Y: np.array([[0, -1j], [1j, 0]], dtype=complex),
-            PauliError.Z: np.array([[1, 0], [0, -1]], dtype=complex)
+            PauliError.Z: np.array([[1, 0], [0, -1]], dtype=complex),
         }
-        
+
         for pauli in stabilizer.paulis:
             gate = pauli_matrices[pauli]
-            
+
             if operator is None:
                 operator = gate
             else:
                 operator = np.kron(operator, gate)
-        
+
         # Compute expectation value
         expectation = np.real(state.conj() @ operator @ state)
-        
+
         return 0 if expectation > 0 else 1
-    
+
     def syndrome(self, state: np.ndarray) -> List[int]:
         """Measure all stabilizers
-        
+
         Args:
             state: Quantum state
-        
+
         Returns:
             syndrome: List of eigenvalues
         """
@@ -705,9 +705,10 @@ class StabilizerCode:
 # SURFACE CODE (SIMPLIFIED)
 # ============================================================================
 
+
 class SurfaceCode:
     """Surface code on small lattice"""
-    
+
     def __init__(self, distance: int = 3):
         """
         Args:
@@ -717,25 +718,25 @@ class SurfaceCode:
         self.num_data_qubits = distance * distance
         self.num_ancilla_qubits = distance * (distance - 1) * 2
         self.num_qubits = self.num_data_qubits + self.num_ancilla_qubits
-    
+
     def get_stabilizers(self) -> Tuple[List, List]:
         """Get vertex and face stabilizers
-        
+
         Returns:
             (vertex_stabilizers, face_stabilizers)
         """
         # For distance 3, simplified example
         # Vertex stabilizers: X⊗X⊗X⊗X
         # Face stabilizers: Z⊗Z⊗Z⊗Z
-        
+
         vertex_stabilizers = []
         face_stabilizers = []
-        
+
         # Simplified: Not full implementation
         # Real surface code has complex lattice geometry
-        
+
         return vertex_stabilizers, face_stabilizers
-    
+
     def error_rate_threshold(self) -> float:
         """Theoretical threshold for surface code"""
         return 0.01  # ~1%
@@ -745,66 +746,60 @@ class SurfaceCode:
 # ERROR CORRECTION SIMULATION
 # ============================================================================
 
+
 class ErrorCorrectionSimulator:
     """Simulate error correction performance"""
-    
+
     @staticmethod
-    def simulate_cycle(code, logical_state: np.ndarray, 
-                      error_rate: float, num_trials: int = 100) -> dict:
+    def simulate_cycle(code, logical_state: np.ndarray, error_rate: float, num_trials: int = 100) -> dict:
         """Simulate error correction cycles
-        
+
         Args:
             code: Error correction code
             logical_state: Initial logical state
             error_rate: Physical error rate
             num_trials: Number of trials
-        
+
         Returns:
             results: Success rate and statistics
         """
         successes = 0
-        
+
         for _ in range(num_trials):
             # Encode
             encoded = code.encode(logical_state)
-            
+
             # Apply random errors
             for qubit in range(code.num_physical):
                 if np.random.random() < error_rate:
                     # Random Pauli error
-                    error_type = np.random.choice([
-                        PauliError.X, PauliError.Y, PauliError.Z
-                    ])
-                    
-                    encoded = ErrorModel.apply_error(
-                        encoded, error_type, qubit, code.num_physical
-                    )
-            
+                    error_type = np.random.choice([PauliError.X, PauliError.Y, PauliError.Z])
+
+                    encoded = ErrorModel.apply_error(encoded, error_type, qubit, code.num_physical)
+
             # Measure syndrome (only for bit flip code in this demo)
-            if hasattr(code, 'measure_syndrome'):
+            if hasattr(code, "measure_syndrome"):
                 syndrome = code.measure_syndrome(encoded)
-                
+
                 # Correct
                 corrected = code.correct_error(encoded, syndrome)
-                
+
                 # Decode
                 decoded = code.decode(corrected)
-                
+
                 # Check fidelity
                 fidelity = np.abs(np.vdot(logical_state, decoded)) ** 2
-                
+
                 if fidelity > 0.95:
                     successes += 1
-        
-        return {
-            'success_rate': successes / num_trials,
-            'logical_error_rate': 1 - (successes / num_trials)
-        }
+
+        return {"success_rate": successes / num_trials, "logical_error_rate": 1 - (successes / num_trials)}
 
 
 # ============================================================================
 # DEMONSTRATIONS
 # ============================================================================
+
 
 def demo_bit_flip_code():
     """Demonstration: 3-qubit bit flip code"""
@@ -812,7 +807,7 @@ def demo_bit_flip_code():
     print("DEMONSTRATION 1: 3-QUBIT BIT FLIP CODE")
     print("=" * 70)
     print()
-    
+
     print("[*] Code parameters:")
     code = BitFlipCode()
     print(f"    [[n,k,d]] = [[{code.num_physical},{code.num_logical},{code.distance}]]")
@@ -820,47 +815,47 @@ def demo_bit_flip_code():
     print(f"    Logical qubits: {code.num_logical}")
     print(f"    Distance: {code.distance}")
     print()
-    
+
     print("[*] Encoding logical state α|0⟩ + β|1⟩ with α=1/√2, β=1/√2...")
-    
-    logical = np.array([1/np.sqrt(2), 1/np.sqrt(2)])
+
+    logical = np.array([1 / np.sqrt(2), 1 / np.sqrt(2)])
     encoded = code.encode(logical)
-    
+
     print(f"    Logical: {logical[0]:.3f}|0⟩ + {logical[1]:.3f}|1⟩")
     print(f"    Encoded dimension: {len(encoded)}")
     print(f"    |000⟩ amplitude: {encoded[0]:.3f}")
     print(f"    |111⟩ amplitude: {encoded[7]:.3f}")
     print()
-    
+
     print("[*] Applying bit flip error on qubit 1...")
-    
+
     errored = ErrorModel.apply_error(encoded, PauliError.X, 1, 3)
-    
-    print(f"    State after error (unnormalized)")
+
+    print("    State after error (unnormalized)")
     print()
-    
+
     print("[*] Measuring syndrome...")
-    
+
     syndrome = code.measure_syndrome(errored)
-    
+
     print(f"    Syndrome: {syndrome}")
-    print(f"    Syndrome = (1,0) → Error on qubit 1")
+    print("    Syndrome = (1,0) → Error on qubit 1")
     print()
-    
+
     print("[*] Correcting error...")
-    
+
     corrected = code.correct_error(errored, syndrome)
-    
-    print(f"    Applied X₁ to correct")
+
+    print("    Applied X₁ to correct")
     print()
-    
+
     print("[*] Decoding...")
-    
+
     decoded = code.decode(corrected)
-    
+
     print(f"    Decoded: {decoded[0]:.3f}|0⟩ + {decoded[1]:.3f}|1⟩")
     print(f"    Original: {logical[0]:.3f}|0⟩ + {logical[1]:.3f}|1⟩")
-    
+
     fidelity = np.abs(np.vdot(logical, decoded)) ** 2
     print(f"    Fidelity: {fidelity:.6f}")
     print()
@@ -872,33 +867,33 @@ def demo_error_models():
     print("DEMONSTRATION 2: QUANTUM ERROR MODELS")
     print("=" * 70)
     print()
-    
+
     print("[*] Depolarizing channel with p=0.01...")
-    
+
     p = 0.01
     error_probs = ErrorModel.depolarizing_error(p)
-    
+
     print(f"    Total error probability: {p}")
-    print(f"    Error probabilities:")
+    print("    Error probabilities:")
     for error, prob in error_probs.items():
         print(f"      {error.value}: {prob:.6f}")
     print()
-    
+
     print("[*] Applying errors to |+⟩ state...")
-    
+
     # Create |+⟩ state
-    plus_state = np.array([1/np.sqrt(2), 1/np.sqrt(2)], dtype=complex)
-    
+    plus_state = np.array([1 / np.sqrt(2), 1 / np.sqrt(2)], dtype=complex)
+
     print(f"    Initial state: |+⟩ = {plus_state[0]:.3f}|0⟩ + {plus_state[1]:.3f}|1⟩")
     print()
-    
+
     # Apply each error type
     for error_type in [PauliError.X, PauliError.Y, PauliError.Z]:
         errored = ErrorModel.apply_error(plus_state, error_type, 0, 1)
-        
+
         print(f"    After {error_type.value} error:")
         print(f"      {errored[0]:.3f}|0⟩ + {errored[1]:.3f}|1⟩")
-    
+
     print()
 
 
@@ -908,31 +903,31 @@ def demo_shor_code():
     print("DEMONSTRATION 3: SHOR CODE (9-QUBIT)")
     print("=" * 70)
     print()
-    
+
     print("[*] Code parameters:")
     code = ShorCode()
     print(f"    [[n,k,d]] = [[{code.num_physical},{code.num_logical},{code.distance}]]")
     print(f"    Physical qubits: {code.num_physical}")
-    print(f"    Protects against: Any single X, Y, or Z error")
+    print("    Protects against: Any single X, Y, or Z error")
     print()
-    
+
     print("[*] Encoding |0_L⟩...")
-    
+
     state_0 = code.encode_basis(0)
-    
-    print(f"    |0_L⟩ encoded")
+
+    print("    |0_L⟩ encoded")
     print(f"    State dimension: {len(state_0)}")
     print(f"    Non-zero amplitudes: {np.sum(np.abs(state_0) > 1e-10)}")
     print()
-    
+
     print("[*] Encoding |1_L⟩...")
-    
+
     state_1 = code.encode_basis(1)
-    
-    print(f"    |1_L⟩ encoded")
+
+    print("    |1_L⟩ encoded")
     print(f"    Non-zero amplitudes: {np.sum(np.abs(state_1) > 1e-10)}")
     print()
-    
+
     print("[*] Structure:")
     print("    3 groups of 3 qubits")
     print("    Group 1: qubits 0-2")
@@ -950,59 +945,57 @@ def demo_error_correction_performance():
     print("DEMONSTRATION 4: ERROR CORRECTION PERFORMANCE")
     print("=" * 70)
     print()
-    
+
     print("[*] Simulating 3-qubit bit flip code...")
-    
+
     code = BitFlipCode()
-    logical_state = np.array([1/np.sqrt(2), 1/np.sqrt(2)])
-    
+    logical_state = np.array([1 / np.sqrt(2), 1 / np.sqrt(2)])
+
     error_rates = [0.001, 0.01, 0.05, 0.1]
-    
-    print(f"    Logical state: |+⟩")
-    print(f"    Trials per error rate: 100")
+
+    print("    Logical state: |+⟩")
+    print("    Trials per error rate: 100")
     print()
-    
+
     print("    Error Rate | Success Rate | Logical Error Rate")
     print("    -----------|--------------|-------------------")
-    
+
     for error_rate in error_rates:
-        results = ErrorCorrectionSimulator.simulate_cycle(
-            code, logical_state, error_rate, num_trials=100
-        )
-        
+        results = ErrorCorrectionSimulator.simulate_cycle(code, logical_state, error_rate, num_trials=100)
+
         print(f"    {error_rate:8.3f}   | {results['success_rate']:12.2%} | {results['logical_error_rate']:18.2%}")
-    
+
     print()
-    
+
     print("[*] Threshold analysis:")
     print("    Physical error rate: p")
     print("    Logical error rate: p_L ≈ c·p²  (for distance 3)")
     print("    Benefit when: p_L < p")
     print("    Threshold: p_th ≈ 1% for bit flip code")
     print()
-    
+
     print("[*] Surface code comparison:")
     surface = SurfaceCode(distance=5)
     print(f"    Distance: {surface.distance}")
     print(f"    Data qubits: {surface.num_data_qubits}")
     print(f"    Threshold: {surface.error_rate_threshold()*100:.1f}%")
-    print(f"    Scalable to larger distances")
+    print("    Scalable to larger distances")
     print()
 
 
 if __name__ == "__main__":
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print(" QUANTUM COMPUTING - QUANTUM ERROR CORRECTION")
-    print("="*70 + "\n")
-    
+    print("=" * 70 + "\n")
+
     demo_bit_flip_code()
     demo_error_models()
     demo_shor_code()
     demo_error_correction_performance()
-    
-    print("="*70)
+
+    print("=" * 70)
     print("ALL DEMONSTRATIONS COMPLETE!")
-    print("="*70)
+    print("=" * 70)
     print()
     print("QUANTUM ERROR CORRECTION SUMMARY:")
     print()
@@ -1079,4 +1072,4 @@ if __name__ == "__main__":
     print("  • Google: Error correction demos")
     print("  • Microsoft: Topological qubits")
     print("  • Quantum Error Correction Engineer: $110K-220K")
-    print("="*70)
+    print("=" * 70)
