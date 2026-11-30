@@ -9,11 +9,11 @@ help:
 	@echo "  setup  - Install Python dependencies"
 	@echo "  demo   - Run demonstration programs"
 	@echo "  clean  - Remove generated files"
-	@echo "  test   - Run quantum circuits"
+	@echo "  test   - Run the test suite"
 
 setup:
 	$(PYTHON) -m pip install --upgrade pip
-	$(PYTHON) -m pip install -r requirements.txt
+	$(PYTHON) -m pip install -r requirements.txt pytest
 
 demo:
 	@echo "Running quantum computing demos..."
@@ -27,5 +27,4 @@ clean:
 	rm -rf outputs/ results/ logs/ circuit_diagrams/
 
 test:
-	@echo "Testing quantum circuits..."
-	$(PYTHON) -c "import qiskit; print('Qiskit version:', qiskit.__version__)"
+	$(PYTHON) -m pytest -q tests

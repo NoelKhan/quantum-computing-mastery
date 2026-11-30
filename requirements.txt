@@ -1,13 +1,5 @@
-#Quantum computing libraries
-qiskit>=0.45.0
-qiskit-aer>=0.13.0
-qiskit-ibm-runtime>=0.15.0
-qiskit-nature>=0.7.0
-
-#Scientific computing
-numpy>=1.24.0
-scipy>=1.10.0
-matplotlib>=3.7.0
-
-#Visualization
-pylatexenc>=2.10
+# The simulators are pure NumPy; SciPy and Matplotlib are used by the
+# variational algorithms and the analytics plots.
+numpy>=1.26,<3
+scipy>=1.11,<2
+matplotlib>=3.8,<4
