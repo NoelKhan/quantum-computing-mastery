@@ -1,7 +1,8 @@
 """Every runnable script in the project runs to completion.
 
 Each script runs headless (matplotlib's Agg backend) in a temporary folder, so
-the plots it saves don't land in the working tree.
+the plots it saves don't land in the working tree. Runtime warnings (overflow,
+divide by zero, invalid values) fail the run, so a numeric bug can't pass.
 """
 
 import os
@@ -29,7 +30,7 @@ def runnable_scripts():
 def test_script_runs(script, tmp_path):
     env = {**os.environ, "MPLBACKEND": "Agg", "PYTHONHASHSEED": "0"}
     result = subprocess.run(
-        [sys.executable, str(ROOT / script)],
+        [sys.executable, "-W", "error::RuntimeWarning", str(ROOT / script)],
         cwd=tmp_path,
         env=env,
         stdin=subprocess.DEVNULL,
