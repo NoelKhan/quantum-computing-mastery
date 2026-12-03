@@ -12,7 +12,7 @@ state, and the error-correcting codes recover from every single-qubit error.
 
 | Folder                         | Contents                                                                                                                                 |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `01-qubits/`                   | A Bell state built by hand with Kronecker products.                                                                                      |
+| `01-qubits/`                   | Notes on qubits, the Bloch sphere and entanglement, and a Bell state built by hand with Kronecker products.                              |
 | `02-quantum-gates-circuits/`   | `QuantumState`, the standard one- and two-qubit gates, and a `QuantumCircuit` that applies gates to any qubits and samples measurements. |
 | `03-quantum-simulator/`        | A second circuit simulator with Grover's search (multi-controlled-Z oracle and diffusion), the QFT circuit, and the four Bell states.    |
 | `04-algorithms/`               | Teleportation, with the measurement-based corrections written as controlled gates (deferred measurement).                                |
