@@ -1,5 +1,5 @@
 # The simulators are pure NumPy; SciPy and Matplotlib are used by the
 # variational algorithms and the analytics plots.
-numpy>=2.5.5,<3
+numpy>=2.6.0,<3
 scipy>=1.18.1,<2
 matplotlib>=3.11.2,<4
